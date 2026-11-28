@@ -1,0 +1,686 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% --- Color Palette ---
+\definecolor{navy}{HTML}{0B1E42}
+\definecolor{teal}{HTML}{159E9C}
+\definecolor{brickred}{HTML}{C44745}
+\definecolor{bodytext}{HTML}{1F2937}
+\definecolor{mutedgray}{HTML}{64748B}
+\definecolor{subduedgray}{HTML}{94A3B8}
+\definecolor{cardbg}{HTML}{F8FAFC}
+\definecolor{bordergray}{HTML}{CBD5E1}
+\definecolor{lightteal}{HTML}{E6F7F7}
+\definecolor{lightred}{HTML}{FDF2F2}
+
+% --- Beamer Global Configuration ---
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{background canvas}{bg=white}
+\setbeamercolor{normal text}{fg=bodytext}
+\setbeamercolor{frametitle}{fg=navy,bg=white}
+\setbeamerfont{frametitle}{size=\fontsize{15}{18}\selectfont,series=\bfseries}
+
+% Fixed safe area margins: ~0.55 in (1.40 cm) left/right
+\setbeamersize{text margin left=1.40cm, text margin right=1.40cm}
+
+% Clean, minimal itemize bullets (no repetitive blue triangles)
+\setbeamertemplate{itemize item}{\textcolor{teal}{\small\textbullet}}
+\setbeamertemplate{itemize subitem}{\textcolor{mutedgray}{\tiny\textbullet}}
+
+% Frame title template: teal underline tightly 12-16 pt below title
+\setbeamertemplate{frametitle}{%
+  \vspace{0.65cm}%
+  \noindent{\usebeamerfont{frametitle}\textcolor{navy}{\insertframetitle}}\par%
+  \nointerlineskip%
+  \vspace{3.5pt}%
+  \noindent\textcolor{teal}{\rule{2.6cm}{1.2pt}}\par%
+  \vspace{6pt}%
+}
+
+% Page numbers in bottom-right corner aligned with 1.40cm right margin and 0.89cm (~0.35 in) bottom margin
+\setbeamertemplate{footline}{%
+  \ifnum\thepage>1%
+    \hfill\textcolor{mutedgray}{\fontsize{8}{10}\selectfont\insertframenumber\,/\,\inserttotalframenumber}\hspace{0.50cm}\vspace{0.25cm}%
+  \fi%
+}
+
+\begin{document}
+
+% ==============================================================================
+% SLIDE 1: Title Slide (Dark Navy)
+% ==============================================================================
+{
+\setbeamercolor{background canvas}{bg=navy}
+\setbeamercolor{item}{fg=teal}
+\setbeamercolor{enumerate item}{fg=teal}
+\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+  \vspace*{1.0cm}
+  \begin{center}
+    {\fontsize{10.5}{14}\selectfont\textcolor{teal}{\textbf{STATISTICAL LEARNING PROJECT $\cdot$ SEMESTER V}}}\\[0.45cm]
+    {\fontsize{26}{31}\selectfont\textbf{\textcolor{white}{Classifying Cat and Dog Sounds}}}\\[0.28cm]
+    {\fontsize{15}{19}\selectfont\textcolor{subduedgray}{Using Deep Learning}}\\[0.45cm]
+    \textcolor{teal}{\rule{5.0cm}{1.5pt}}\\[0.55cm]
+    {\fontsize{10.5}{15}\selectfont\textcolor{white}{%
+      \textbf{Aklanta Borah} \quad$\cdot$\quad
+      \textbf{Amartya Amritanshu} \quad$\cdot$\quad
+      \textbf{Rajneesh Yadav}\\[0.18cm]
+      \textbf{Rajveer Vora} \quad$\cdot$\quad
+      \textbf{P. Sanjith Reddy}%
+    }}\\[0.35cm]
+    {\fontsize{10.5}{14}\selectfont\textcolor{subduedgray}{%
+      BSDS, Indian Statistical Institute, Kolkata%
+    }}
+  \end{center}
+\end{frame}
+}
+
+% ==============================================================================
+% SLIDE 2: Why raw audio is challenging (White content slide)
+% ==============================================================================
+\begin{frame}
+  \frametitle{Why Raw Audio Classification is Challenging}
+  \fontsize{8.5}{12.2}\selectfont
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.50\textwidth}
+      \begin{itemize}\setlength{\itemsep}{0.25em}
+        \item Variable clip durations (1.0~s to 15+~s) prevent fixed-length vector batching.
+        \item Acoustic sparsity: brief vocal events are surrounded by background silence.
+        \item Duration imbalance: cat audio has $3\times$ the training duration of dog audio ($942\text{ s}$ vs.\ $317\text{ s}$).
+        \item Whole-file inference: real-world tasks require predicting full recordings rather than sub-second slices.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        node distance=0.40cm,
+        box/.style={draw=navy, fill=cardbg, thick, rounded corners=2pt, font=\fontsize{6.5}{8}\selectfont\bfseries, align=center, inner sep=2.5pt, text=navy, minimum width=4.5cm},
+        tealbox/.style={draw=teal, fill=lightteal, thick, rounded corners=2pt, font=\fontsize{6.5}{8}\selectfont\bfseries, align=center, inner sep=2.5pt, text=navy, minimum width=4.5cm},
+        arr/.style={->, >={Stealth[length=5pt, width=4pt]}, line width=1.4pt, color=teal}
+      ]
+        \node[box] (wav) {WAV Recording\\{\normalfont\fontsize{6.5}{8}\selectfont 16 kHz $\cdot$ Variable Duration (1--15 s)}};
+        \node[box, below=of wav] (norm) {Peak Normalization \& Windowing\\{\normalfont\fontsize{6.5}{8}\selectfont 1.5 s Windows (24,000 samples, 50\% hop)}};
+        \node[tealbox, below=of norm] (mel) {64-bin Log-Mel Spectrogram\\{\normalfont\fontsize{6.5}{8}\selectfont $64 \times 151$ Time-Frequency Feature Matrix}};
+        \node[tealbox, below=of mel] (cnn) {2D CNN + Dual Temporal Pooling\\{\normalfont\fontsize{6.5}{8}\selectfont Captures sustained harmonics \& transient bursts}};
+        \node[box, below=of cnn] (agg) {File Probability Aggregation\\{\normalfont\fontsize{6.5}{8}\selectfont $\bar{p}_{\text{file}} = \frac{1}{M}\sum p_m \implies \hat{y} \in \{\text{Cat}, \text{Dog}\}$}};
+        
+        \draw[arr] (wav) -- (norm);
+        \draw[arr] (norm) -- (mel);
+        \draw[arr] (mel) -- (cnn);
+        \draw[arr] (cnn) -- (agg);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 3: SECTION 01 — Dataset and Exploratory Analysis (Dark Navy)
+% ==============================================================================
+{
+\setbeamercolor{background canvas}{bg=navy}
+\setbeamercolor{item}{fg=teal}
+\setbeamercolor{enumerate item}{fg=teal}
+\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+  \vspace{1.8cm}
+  \begin{flushleft}
+    {\fontsize{10.5}{13}\selectfont\textcolor{teal}{\textbf{SECTION 01}}}\\[0.25cm]
+    {\fontsize{23}{27}\selectfont\textbf{\textcolor{white}{Dataset and Exploratory Analysis}}}\\[0.20cm]
+    {\fontsize{13}{17}\selectfont\textcolor{subduedgray}{Understanding recordings before designing the classifier}}\\[0.35cm]
+    \textcolor{teal}{\rule{4.0cm}{1.5pt}}
+  \end{flushleft}
+\end{frame}
+}
+
+% ==============================================================================
+% SLIDE 4: Dataset Overview & Partitioning (Consistent Grid: 0.62 / 0.34)
+% ==============================================================================
+\begin{frame}
+  \frametitle{Dataset Overview \& Partitioning}
+  \fontsize{8.5}{12}\selectfont
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.62\textwidth}
+      \centering
+      \renewcommand{\arraystretch}{1.20}
+      \setlength{\tabcolsep}{4pt}
+      {\fontsize{7.5}{9.5}\selectfont
+      \begin{tabular}{lrrr}
+        \toprule
+        \textbf{\textcolor{navy}{Partition}} & \textbf{Cat Files} & \textbf{Dog Files} & \textbf{Total} \\
+        \midrule
+        Train Set (85\%) & 98 (785 s) & 54 (277 s) & \textbf{152 Files} \\
+        Val Set (15\%)   & 17 (157 s) & 10 (40 s)  & \textbf{27 Files} \\
+        \midrule
+        \textbf{Train Partition} & \textbf{115 (942 s)} & \textbf{64 (317 s)} & \textbf{179 Files} \\
+        \midrule
+        \textbf{Held-Out Test}   & \textbf{49 (382 s)}  & \textbf{49 (281 s)}  & \textbf{98 Files} \\
+        \midrule
+        \textbf{Full Corpus}     & \textbf{164 Files}   & \textbf{113 Files}  & \textbf{277 Files} \\
+        \bottomrule
+      \end{tabular}%
+      }
+    \end{column}
+    \begin{column}{0.34\textwidth}
+      \begin{tikzpicture}
+        \node[draw=navy, fill=cardbg, thick, rounded corners=3pt, inner sep=6pt, text width=\dimexpr\linewidth-16pt\relax] {
+          \textbf{\textcolor{navy}{Takeaway}}\\[0.10cm]
+          \fontsize{8}{11}\selectfont
+          Whole-file partitioning prevents window leakage across splits. The held-out test split is strictly balanced (49 Cat, 49 Dog) for an unbiased benchmark.
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 5: Duration Imbalance (Enlarged Figure: 0.67 / 0.29)
+% ==============================================================================
+\begin{frame}
+  \frametitle{Exploratory Analysis: Class Duration Imbalance}
+  \fontsize{8.5}{11.8}\selectfont
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.65\textwidth}
+      \centering
+      \includegraphics[width=0.98\linewidth]{figures/slide5_duration_imbalance.pdf}
+      \vspace{0.02cm}
+      
+      \textcolor{mutedgray}{\fontsize{8}{10}\selectfont\textbf{Figure:} Cat clips exhibit $3.0\times$ aggregate training duration of dog recordings.}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \begin{tikzpicture}
+        \node[draw=navy, fill=cardbg, thick, rounded corners=3pt, inner sep=5pt, text width=\dimexpr\linewidth-14pt\relax] {
+          \textbf{\textcolor{navy}{Takeaway}}\\[0.08cm]
+          \fontsize{7.2}{9.6}\selectfont
+          Training cat audio ($942.1\text{ s}$) is $3.0\times$ longer than dog audio ($317.2\text{ s}$). Without compensation, random windowing would heavily oversample cats. We enforce class-balanced window sampling via \texttt{WeightedRandomSampler}.
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 6: Acoustic Signatures (Enlarged Figure: 0.71 / 0.25)
+% ==============================================================================
+\begin{frame}
+  \frametitle{Exploratory Analysis: Distinct Acoustic Signatures}
+  \fontsize{8.5}{11.5}\selectfont
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.71\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{figures/slide6_acoustic_contrast.pdf}
+      \vspace{0.06cm}
+      
+      \textcolor{mutedgray}{\fontsize{8}{10}\selectfont\textbf{Figure:} Feline meows exhibit persistent harmonics; canine barks exhibit wideband bursts.}
+    \end{column}
+    \begin{column}{0.25\textwidth}
+      \begin{tikzpicture}
+        \node[draw=navy, fill=cardbg, thick, rounded corners=3pt, inner sep=5pt, text width=\dimexpr\linewidth-14pt\relax] {
+          \textbf{\textcolor{navy}{Takeaway}}\\[0.08cm]
+          \fontsize{7}{9.4}\selectfont
+          Cat vocalizations exhibit sustained harmonic bands ($f_0 \approx 300\text{--}600\text{ Hz}$), whereas dog barks are impulsive wideband bursts ($f_0 \approx 150\text{--}300\text{ Hz}$). This motivates 2D Log-Mel features with dual temporal pooling.
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 7: SECTION 02 — Modeling Pipeline (Dark Navy)
+% ==============================================================================
+{
+\setbeamercolor{background canvas}{bg=navy}
+\setbeamercolor{item}{fg=teal}
+\setbeamercolor{enumerate item}{fg=teal}
+\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+  \vspace{1.8cm}
+  \begin{flushleft}
+    {\fontsize{10.5}{13}\selectfont\textcolor{teal}{\textbf{SECTION 02}}}\\[0.25cm]
+    {\fontsize{23}{27}\selectfont\textbf{\textcolor{white}{Modeling Pipeline}}}\\[0.20cm]
+    {\fontsize{13}{17}\selectfont\textcolor{subduedgray}{From waveform preprocessing to whole-file predictions}}\\[0.35cm]
+    \textcolor{teal}{\rule{4.0cm}{1.5pt}}
+  \end{flushleft}
+\end{frame}
+}
+
+% ==============================================================================
+% SLIDE 8: Pipeline Evolution: Baseline Flaws vs. Redesign (Clean Contrast: 0.48 / 0.48)
+% ==============================================================================
+\begin{frame}
+  \frametitle{Pipeline Evolution: Baseline Flaws vs. Redesign}
+  \fontsize{8.5}{11.8}\selectfont
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}
+        \node[draw=brickred, fill=lightred, thick, rounded corners=3pt, inner sep=6pt, text width=\dimexpr\linewidth-16pt\relax] {
+          \textbf{\textcolor{brickred}{Flawed Baseline (Model A)}}\\[0.12cm]
+          \fontsize{8}{11}\selectfont
+          \begin{itemize}\setlength{\itemsep}{0.25em}
+            \item Normalization uses class labels ($\mu_c, \sigma_c$), causing severe data leakage.
+            \item Concatenates files end-to-end, blurring recording boundaries.
+            \item Zero validation split; no early stopping mechanism.
+            \item Evaluates isolated 1.0~s chunks; cannot classify whole audio files.
+          \end{itemize}
+        };
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}
+        \node[draw=teal, fill=lightteal, thick, rounded corners=3pt, inner sep=6pt, text width=\dimexpr\linewidth-16pt\relax] {
+          \textbf{\textcolor{teal}{Redesigned Model B}}\\[0.12cm]
+          \fontsize{8}{11}\selectfont
+          \begin{itemize}\setlength{\itemsep}{0.25em}
+            \item Per-file peak normalization is strictly leakage-free across all partitions.
+            \item Sliding 1.5~s windows are strictly bounded within files.
+            \item 85/15 stratified file-level split for unbiased checkpoint selection.
+            \item Multi-window softmax averaging produces whole-file predictions.
+          \end{itemize}
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 9: Model B End-to-End Workflow (Simplified Diagram + Single Takeaway)
+% ==============================================================================
+\begin{frame}
+  \frametitle{Model B End-to-End Workflow}
+  \centering
+  \vspace{0.05cm}
+  
+  \begin{tikzpicture}[
+    box/.style={draw=navy, fill=cardbg, thick, rounded corners=3pt, font=\fontsize{7.5}{9.5}\selectfont\bfseries, align=center, inner sep=4pt, text=navy},
+    tealbox/.style={draw=teal, fill=lightteal, thick, rounded corners=3pt, font=\fontsize{7.5}{9.5}\selectfont\bfseries, align=center, inner sep=4pt, text=navy},
+    arr/.style={->, >=Stealth, line width=1.2pt, color=teal}
+  ]
+    % Row 1
+    \node[box, minimum width=3.2cm] (s1) {WAV Recording\\{\normalfont\fontsize{6.5}{8}\selectfont 16 kHz Mono Audio}};
+    \node[box, right=0.55cm of s1, minimum width=3.2cm] (s2) {Per-File Peak Norm\\{\normalfont\fontsize{6.5}{8}\selectfont $s \leftarrow s / (\max|s| + 10^{-8})$}};
+    \node[box, right=0.55cm of s2, minimum width=3.2cm] (s3) {1.5 s Windows\\{\normalfont\fontsize{6.5}{8}\selectfont 24,000 samples $\cdot$ 50\% hop}};
+
+    % Row 2
+    \node[tealbox, below=0.85cm of s3, minimum width=3.2cm] (s4) {64-bin Log-Mel\\{\normalfont\fontsize{6.5}{8}\selectfont $64 \times 151$ spectrogram}};
+    \node[tealbox, left=0.55cm of s4, minimum width=3.2cm] (s5) {CatDogCNN (2D)\\{\normalfont\fontsize{6.5}{8}\selectfont 4 Conv Blocks + Dual Pool}};
+    \node[box, left=0.55cm of s5, minimum width=3.2cm] (s6) {File Prediction\\{\normalfont\fontsize{6.5}{8}\selectfont $\bar{p} = \frac{1}{M}\sum p_m \implies \hat{y}$}};
+
+    \draw[arr] (s1) -- (s2);
+    \draw[arr] (s2) -- (s3);
+    \draw[arr] (s3.south) -- (s4.north);
+    \draw[arr] (s4) -- (s5);
+    \draw[arr] (s5) -- (s6);
+  \end{tikzpicture}
+  
+  \vspace{0.40cm}
+  
+  \begin{tikzpicture}
+    \node[draw=navy, fill=cardbg, thick, rounded corners=3pt, inner sep=6pt, text width=0.96\linewidth] {
+      \textbf{\textcolor{navy}{Takeaway}}\\[0.06cm]
+      \fontsize{8}{11}\selectfont
+      STFT ($N_{\text{fft}} = 512$, hop $= 160$, Hann window) yields 64 Mel bins spanning $20\text{--}8{,}000\text{ Hz}$. Window probabilities are uniformly averaged per file: $\bar{p}_{\text{dog}} = \frac{1}{M}\sum_{m=1}^M p_m(\text{dog})$, with decision rule $\hat{y} = \mathbb{I}(\bar{p}_{\text{dog}} \ge 0.50)$.
+    };
+  \end{tikzpicture}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 10: CatDogCNN Architecture (Simplified Diagram)
+% ==============================================================================
+\begin{frame}
+  \frametitle{CatDogCNN Architecture: 4 Blocks \& Dual Pooling}
+  \centering
+  \vspace{0.02cm}
+  
+  \resizebox{0.98\linewidth}{!}{%
+  \begin{tikzpicture}[
+    box/.style={draw=navy, fill=cardbg, thick, rounded corners=3pt, font=\fontsize{6.2}{7.5}\selectfont, align=center, inner sep=2.2pt, text=navy},
+    tealbox/.style={draw=teal, fill=lightteal, thick, rounded corners=3pt, font=\fontsize{6.2}{7.5}\selectfont, align=center, inner sep=2.2pt, text=navy},
+    arr/.style={->, >={Stealth[length=4.5pt, width=3.5pt]}, line width=1.4pt, color=teal}
+  ]
+    \node[box] (in) {\textbf{Input}\\$1 \times 64 \times 151$};
+    \node[box, right=0.52cm of in] (b1) {\textbf{Block 1}\\Conv $1 \to 16$\\BN + MaxPool};
+    \node[box, right=0.52cm of b1] (b2) {\textbf{Block 2}\\Conv $16 \to 32$\\BN + MaxPool};
+    \node[box, right=0.52cm of b2] (b3) {\textbf{Block 3}\\Conv $32 \to 64$\\BN + MaxPool};
+    \node[box, right=0.52cm of b3] (b4) {\textbf{Block 4}\\Conv $64 \to 128$\\BN + MaxPool};
+    \node[tealbox, right=0.52cm of b4] (pool) {\textbf{Dual Pooling}\\$\text{Mean}_t + \text{Max}_t$\\(128-dim)};
+    \node[box, right=0.52cm of pool] (fc) {\textbf{Classifier}\\Lin $128 \to 64$\\Lin $64 \to 2$};
+
+    \draw[arr] (in) -- (b1);
+    \draw[arr] (b1) -- (b2);
+    \draw[arr] (b2) -- (b3);
+    \draw[arr] (b3) -- (b4);
+    \draw[arr] (b4) -- (pool);
+    \draw[arr] (pool) -- (fc);
+  \end{tikzpicture}%
+  }
+  
+  \vspace{0.35cm}
+  
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}
+        \node[draw=navy, fill=cardbg, thick, rounded corners=3pt, inner sep=5pt, text width=\dimexpr\linewidth-14pt\relax] {
+          \textbf{\textcolor{navy}{Architecture Summary}}\\[0.08cm]
+          \fontsize{8}{10.8}\selectfont
+          \begin{itemize}\setlength{\itemsep}{0.20em}
+            \item Total trainable parameters: \textbf{302,164}.
+            \item 4 conv blocks with $3\times 3$ filters, BatchNorm, and Dropout2d (0.10).
+            \item Linear classification head with Dropout (0.30).
+          \end{itemize}
+        };
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}
+        \node[draw=teal, fill=lightteal, thick, rounded corners=3pt, inner sep=5pt, text width=\dimexpr\linewidth-14pt\relax] {
+          \textbf{\textcolor{teal}{Dual Temporal Pooling Rationale}}\\[0.08cm]
+          \fontsize{8}{10.8}\selectfont
+          \begin{itemize}\setlength{\itemsep}{0.20em}
+            \item $\mathbf{h} = \frac{1}{T}\sum_{t=1}^T \mathbf{x}_t + \max_{t} \mathbf{x}_t$.
+            \item Mean pooling gathers persistent energy from sustained meows.
+            \item Max pooling preserves transient spikes of brief canine barks.
+          \end{itemize}
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 11: Training Strategy (3 Clean Columns, Reconciled Hyperparameters)
+% ==============================================================================
+\begin{frame}
+  \frametitle{Training Strategy, Regularization \& Validation}
+  \fontsize{8}{10.8}\selectfont
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.31\textwidth}
+      \begin{tikzpicture}
+        \node[draw=navy, fill=cardbg, thick, rounded corners=3pt, inner sep=4.5pt, text width=\dimexpr\linewidth-12pt\relax] {
+          \textbf{\textcolor{navy}{1. Data Partitioning}}\\[0.08cm]
+          \fontsize{7.5}{10}\selectfont
+          \begin{itemize}\setlength{\itemsep}{0.22em}
+            \item 85/15 file-level stratified split.
+            \item Train: 152 files (98 Cat, 54 Dog).
+            \item Val: 27 files (17 Cat, 10 Dog).
+            \item Window batches balanced via class-weighted sampler.
+          \end{itemize}
+        };
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \begin{tikzpicture}
+        \node[draw=navy, fill=cardbg, thick, rounded corners=3pt, inner sep=4.5pt, text width=\dimexpr\linewidth-12pt\relax] {
+          \textbf{\textcolor{navy}{2. 4-Stage Augmentation}}\\[0.08cm]
+          \fontsize{7.5}{10}\selectfont
+          \begin{itemize}\setlength{\itemsep}{0.22em}
+            \item Same-class mixup ($p=0.3$, $\lambda \in [0.2, 0.5]$).
+            \item Gain variation: $[-6, +6]\text{ dB}$.
+            \item Noise: Gaussian ($p=0.5$, $\text{SNR} \in [10, 40]\text{ dB}$).
+            \item SpecAugment: $f_w \le 8$, $t_w \le 20$.
+          \end{itemize}
+        };
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \begin{tikzpicture}
+        \node[draw=navy, fill=cardbg, thick, rounded corners=3pt, inner sep=4.5pt, text width=\dimexpr\linewidth-12pt\relax] {
+          \textbf{\textcolor{navy}{3. Optimization}}\\[0.08cm]
+          \fontsize{7.5}{10}\selectfont
+          \begin{itemize}\setlength{\itemsep}{0.22em}
+            \item AdamW ($\text{lr}=10^{-3}$, weight decay $10^{-2}$).
+            \item OneCycleLR with cosine annealing (60 ep).
+            \item Label smoothing = 0.05.
+            \item Early stopping patience 15; checkpoint at Epoch 30.
+          \end{itemize}
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 12: SECTION 03 — Results and Error Analysis (Dark Navy)
+% ==============================================================================
+{
+\setbeamercolor{background canvas}{bg=navy}
+\setbeamercolor{item}{fg=teal}
+\setbeamercolor{enumerate item}{fg=teal}
+\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+  \vspace{1.8cm}
+  \begin{flushleft}
+    {\fontsize{10.5}{13}\selectfont\textcolor{teal}{\textbf{SECTION 03}}}\\[0.25cm]
+    {\fontsize{23}{27}\selectfont\textbf{\textcolor{white}{Results and Error Analysis}}}\\[0.20cm]
+    {\fontsize{13}{17}\selectfont\textcolor{subduedgray}{Performance at the recording level}}\\[0.35cm]
+    \textcolor{teal}{\rule{4.0cm}{1.5pt}}
+  \end{flushleft}
+\end{frame}
+}
+
+% ==============================================================================
+% SLIDE 13: Model B Training Dynamics (Large Curves: 0.65 / 0.31)
+% ==============================================================================
+\begin{frame}
+  \frametitle{Model B Training Dynamics \& Checkpoint Selection}
+  \fontsize{8.5}{11.8}\selectfont
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.65\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{figures/slide13_training_curves.pdf}
+      \vspace{0.08cm}
+      
+      \textcolor{mutedgray}{\fontsize{8.5}{11}\selectfont\textbf{Figure:} Minimum validation loss (0.214) reached at Epoch 30; early stopping halts at Epoch 45.}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \begin{tikzpicture}
+        \node[draw=navy, fill=cardbg, thick, rounded corners=3pt, inner sep=6pt, text width=\dimexpr\linewidth-16pt\relax] {
+          \textbf{\textcolor{navy}{Takeaway}}\\[0.10cm]
+          \fontsize{8}{11}\selectfont
+          Training loss drops steadily from 0.76 to 0.18 without overfitting divergence. At Epoch 30, validation loss reaches its minimum of \textbf{0.214} with 97.1\% validation file accuracy (26/27 files correct).
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  
+  \vspace{0.15cm}
+  \centering
+  \textcolor{mutedgray}{\fontsize{7.5}{9.5}\selectfont\textit{Methodological note: Validation split is small ($N=27$ files); all primary benchmark claims rely on the independent 98-file test split.}}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 14: Held-Out Test Performance (Enlarged CM, Dominant 95.9% Callout)
+% ==============================================================================
+\begin{frame}
+  \frametitle{Held-Out Test Performance (98 Benchmark Files)}
+  \fontsize{8.5}{11.5}\selectfont
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{\textcolor{navy}{File-Level Confusion Matrix}}
+      \vspace{0.10cm}
+      
+      \renewcommand{\arraystretch}{1.25}
+      {\fontsize{9}{12}\selectfont
+      \begin{tabular}{cc|cc}
+        \multicolumn{2}{c}{} & \multicolumn{2}{c}{\textbf{Predicted}} \\
+        & & \textbf{Cat} & \textbf{Dog} \\
+        \hline
+        \rotatebox[origin=c]{90}{\textbf{True}} &
+        \begin{tabular}{r}\textbf{Cat}\\\textbf{Dog}\end{tabular} &
+        \begin{tabular}{c}\textcolor{teal}{\textbf{49}}\\4\end{tabular} &
+        \begin{tabular}{c}0\\\textcolor{teal}{\textbf{45}}\end{tabular} \\
+        \hline
+      \end{tabular}%
+      }
+      \vspace{0.25cm}
+      
+      \renewcommand{\arraystretch}{1.15}
+      \setlength{\tabcolsep}{3.5pt}
+      {\fontsize{8}{10}\selectfont
+      \begin{tabular}{l c c c}
+        \toprule
+        \textbf{Class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} \\
+        \midrule
+        Cat (0) & 92.5\% & 100.0\% & \textbf{0.961} \\
+        Dog (1) & 100.0\% & 91.8\%  & \textbf{0.957} \\
+        \bottomrule
+      \end{tabular}%
+      }
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \node[draw=teal, fill=lightteal, line width=1.5pt, rounded corners=4pt, inner sep=8pt, text width=\dimexpr\linewidth-20pt\relax, align=center] {
+          {\fontsize{24}{28}\selectfont\textbf{\textcolor{navy}{95.9\%}}}\\[0.06cm]
+          {\fontsize{10.5}{13}\selectfont\textbf{\textcolor{navy}{Whole-File Test Accuracy}}}\\[0.04cm]
+          {\fontsize{8.5}{11}\selectfont\textcolor{mutedgray}{(94 of 98 Benchmark Files Correct)}}
+        };
+      \end{tikzpicture}
+      
+      \vspace{0.25cm}
+      
+      \begin{tikzpicture}
+        \node[draw=navy, fill=cardbg, thick, rounded corners=3pt, inner sep=6pt, text width=\dimexpr\linewidth-20pt\relax] {
+          \textbf{\textcolor{navy}{Takeaway}}\\[0.08cm]
+          \fontsize{8}{10.8}\selectfont
+          Zero false dogs: all 49 true cat files are correctly classified. All 4 misclassifications occur exclusively in dog files containing brief barks surrounded by long silence.
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  
+  \vspace{0.18cm}
+  \centering
+  \textcolor{mutedgray}{\fontsize{7.5}{9.5}\selectfont\textit{95\% Wilson Score Interval: [89.9\%, 98.4\%] ($N=98$ files). Finite-sample uncertainty remains meaningful.}}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 15: Error Analysis (Enlarged Waveforms: 0.65 / 0.31)
+% ==============================================================================
+\begin{frame}
+  \frametitle{Error Analysis: Silence Dilution in Long Clips}
+  \fontsize{8.5}{11.5}\selectfont
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.65\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{figures/slide15_error_audit.pdf}
+      \vspace{0.08cm}
+      
+      \textcolor{mutedgray}{\fontsize{8.5}{11}\selectfont\textbf{Figure:} Brief vocal events ($1\text{--}2\text{ s}$) diluted by extended ambient silence in long clips.}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \begin{tikzpicture}
+        \node[draw=navy, fill=cardbg, thick, rounded corners=3pt, inner sep=6pt, text width=\dimexpr\linewidth-16pt\relax] {
+          \textbf{\textcolor{navy}{Takeaway}}\\[0.10cm]
+          \fontsize{8}{11}\selectfont
+          In long dog clips ($>8\text{ s}$), brief barks are diluted by ambient silence under uniform averaging. Energy-weighted aggregation ($p_{\text{energy}}$) and a calibrated decision threshold ($\tau^* = 0.230$) successfully recover transient vocalizations.
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 16: Baseline vs. Model B (Condensed 1-Sentence Methodological Note)
+% ==============================================================================
+\begin{frame}
+  \frametitle{Baseline vs. Model B: Non-Equivalent Granularity}
+  \centering
+  \vspace{-0.20cm}
+  \renewcommand{\arraystretch}{1.0}
+  {\fontsize{7.5}{9.2}\selectfont
+  \begin{tabularx}{\linewidth}{>{\bfseries\color{navy}}p{3.0cm} >{\raggedright}X >{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Dimension} & \textbf{Baseline Model A} & \textbf{Redesigned Model B} \\
+    \midrule
+    Input Representation & Raw 1D Waveform (16,000 samples) & 2D Log-Mel Spectrogram ($64 \times 151$) \\
+    Audio Normalization & Class moments ($\mu_c, \sigma_c$) \textcolor{brickred}{\textbf{[Leakage]}} & Per-file Peak Normalization (Leakage-free) \\
+    Window Segmentation & Circular cross-file concatenation & File-bounded 1.5 s windows (50\% hop) \\
+    Validation Protocol & None (evaluated directly on test slices) & 85/15 file-level stratified split (Early stopping) \\
+    Inference Unit & Isolated 1.0-second chunk & Multi-window whole-file aggregation \\
+    \midrule
+    \textbf{Observed Metric} & \textbf{83.0\% (1.0 s Test Chunks)} & \textbf{95.9\% (Whole Test Files)} \\
+    \bottomrule
+  \end{tabularx}%
+  }
+  
+  \vspace{0.25cm}
+  \centering
+  {\fontsize{8}{10}\selectfont\textcolor{brickred}{\textbf{Methodological Note:}} Model~A chunk accuracy (83.0\%) and Model~B file accuracy (95.9\%) evaluate fundamentally non-equivalent temporal granularities; they must not be conflated as a controlled ablation.}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 17: Limitations and Next Steps (Clean Contrast: 0.48 / 0.48)
+% ==============================================================================
+\begin{frame}
+  \frametitle{Limitations and Methodological Next Steps}
+  \fontsize{8.5}{11.5}\selectfont
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}
+        \node[draw=brickred, fill=lightred, thick, rounded corners=3pt, inner sep=6pt, text width=\dimexpr\linewidth-16pt\relax] {
+          \textbf{\textcolor{brickred}{Dataset \& Study Limitations}}\\[0.10cm]
+          \fontsize{8}{11}\selectfont
+          \begin{itemize}\setlength{\itemsep}{0.25em}
+            \item Finite corpus of 277 total files on a single split; 95\% Wilson CI spans $\approx 8.5\%$.
+            \item Potential room and microphone confounding across clips from common Freesound uploaders.
+            \item Uniform averaging remains sensitive to long unvoiced background intervals.
+          \end{itemize}
+        };
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}
+        \node[draw=teal, fill=lightteal, thick, rounded corners=3pt, inner sep=6pt, text width=\dimexpr\linewidth-16pt\relax] {
+          \textbf{\textcolor{teal}{Recommended Next Steps}}\\[0.10cm]
+          \fontsize{8}{11}\selectfont
+          \begin{itemize}\setlength{\itemsep}{0.25em}
+            \item Stratified Group K-Fold cross-validation grouped by uploader.
+            \item Production deployment of RMS energy weighting and calibrated thresholds ($\tau^* = 0.230$).
+            \item Polyphase resampling (\texttt{scipy.signal.resample\_poly}) for anti-aliased cross-sampling inference.
+          \end{itemize}
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 18: Summary and Key Conclusions (Clean Closing Slide)
+% ==============================================================================
+{
+\setbeamercolor{background canvas}{bg=navy}
+\setbeamercolor{item}{fg=teal}
+\setbeamercolor{enumerate item}{fg=teal}
+\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+  \vspace{0.35cm}
+  \begin{flushleft}
+    {\fontsize{22}{26}\selectfont\textbf{\textcolor{white}{Summary and Key Conclusions}}}\\[0.12cm]
+    \textcolor{teal}{\rule{5.0cm}{1.8pt}}\\[0.40cm]
+    
+    % Three concise takeaways (<= 2 lines each)
+    \begin{enumerate}\setlength{\itemsep}{0.55em}\fontsize{10}{14}\selectfont
+      \item \textcolor{white}{\textbf{File-Aware Pipeline:}}\\[0.04cm]
+        \textcolor{subduedgray}{Peak normalization and file-level stratified splitting eliminate data leakage and guarantee unbiased evaluation across variable-length recordings.}
+      \item \textcolor{white}{\textbf{Acoustic Inductive Bias:}}\\[0.04cm]
+        \textcolor{subduedgray}{2D Log-Mel spectrograms coupled with dual temporal pooling ($\text{Mean}_t + \text{Max}_t$) effectively capture sustained harmonic meows and transient canine barks.}
+      \item \textcolor{white}{\textbf{Silence-Aware Inference:}}\\[0.04cm]
+        \textcolor{subduedgray}{Silence dilution in extended clips is resolved via energy-weighted aggregation and calibrated decision thresholds for robust whole-file classification.}
+    \end{enumerate}
+    
+    \vspace{0.55cm}
+    \centering
+    {\fontsize{18}{22}\selectfont\textbf{\textcolor{teal}{Thank You}}}
+  \end{flushleft}
+\end{frame}
+}
+
+\end{document}
